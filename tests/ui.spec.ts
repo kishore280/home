@@ -764,7 +764,8 @@ test.describe('offline page', () => {
     await page.goto('/') // now controlled, so the page cache keeps it
     // Workbox writes the cache after the response has gone to the page; wait for the copy, or a
     // slow run goes offline before it is there.
-    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open('pages')).match('/')))).toBe(true)
+    // ignoreVary: the page has Vary: Accept and this lookup sends no Accept (the service worker ignores it too).
+    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open('pages')).match('/', { ignoreVary: true })))).toBe(true)
     await context.setOffline(true)
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^hi, i’m/)
@@ -945,6 +946,13 @@ test.describe('blog', () => {
     const llms = await (await get('/llms.txt')).text()
     for (const md of ['/index.md', '/now.md', '/colophon.md', '/blog.md']) expect(llms).toContain(`(https://kichoow.com${md})`)
     expect(await (await get('/llms-full.txt')).text()).toContain('canonical: https://kichoow.com/now\n')
+    // It tells an agent when to use the site, and how to ask for Markdown (llmstxt.org: no headings
+    // before the first file list, so these are bold lines).
+    expect(llms).toContain('**When to use this site:**\n\n- Who Kishore M (kish) is')
+    expect(llms).toContain('**When not to:**')
+    expect(llms).toContain("curl -H 'Accept: text/markdown' https://kichoow.com/")
+    expect(llms).toContain('From Nagercoil, Tamil Nadu; lives in Chennai.')
+    expect(llms.indexOf('**When to use')).toBeLessThan(llms.indexOf('\n## '))
     // /blog is a CollectionPage listing every post; a post says its length and section.
     const list = jsonLd(await (await get('/blog')).text())
     const items = list('CollectionPage')?.mainEntity.itemListElement.map((i: { url: string }) => i.url)
@@ -953,6 +961,46 @@ test.describe('blog', () => {
     const one = await (await get(post)).text()
     expect(jsonLd(one)('BlogPosting')).toMatchObject({ articleSection: 'writing', wordCount: expect.any(Number) })
     expect(one).toContain('<meta property="article:author" content="https://kichoow.com/">')
+  })
+
+  test('a page answers in Markdown when an agent asks (Accept: text/markdown), and in HTML otherwise', async ({ request }) => {
+    const get = (path: string, accept?: string) => request.get(`http://127.0.0.1:8787${path}`, accept ? { headers: { accept } } : undefined)
+    const post = '/blog/show-what-you-listen-to-with-pano-scrobbler'
+    for (const [path, canonical] of [['/', '/'], ['/now', '/now'], ['/colophon', '/colophon'], ['/blog', '/blog'], ['/blog/', '/blog'], [post, post]]) {
+      for (const accept of ['text/markdown', 'text/markdown, text/html;q=0.9']) {
+        const md = await get(path, accept)
+        expect(md.status(), path).toBe(200)
+        expect(md.headers()['content-type'], path).toBe('text/markdown; charset=utf-8')
+        expect(md.headers()['vary'], path).toContain('Accept')
+        // The page's own address: not noindex (only the .md copies' addresses are).
+        expect(md.headers()['x-robots-tag'], path).toBeUndefined()
+        expect(await md.text(), path).toContain(`canonical: https://kichoow.com${canonical}\n`)
+      }
+      // A browser, a crawler with no Accept, and one that prefers HTML get the same HTML.
+      for (const accept of [undefined, 'text/html,application/xhtml+xml,*/*;q=0.8', '*/*', 'text/html, text/markdown;q=0.5']) {
+        const html = await get(path, accept)
+        expect(html.status(), `${path} ${accept}`).toBe(200)
+        expect(html.headers()['content-type'], `${path} ${accept}`).toBe('text/html; charset=utf-8')
+        expect(html.headers()['vary'], `${path} ${accept}`).toContain('Accept')
+        expect(await html.text(), `${path} ${accept}`).toMatch(/^<!doctype html>/i)
+      }
+    }
+    // A page with no Markdown copy (private /log) stays HTML.
+    expect((await get('/log', 'text/markdown')).headers()['content-type']).toBe('text/html; charset=utf-8')
+    // A missing address is a 404 either way: Markdown with where to start, or the HTML 404 page.
+    const missing = await get('/__no-such-page-404-probe', 'text/markdown')
+    expect(missing.status()).toBe(404)
+    expect(missing.headers()['content-type']).toBe('text/markdown; charset=utf-8')
+    expect(missing.headers()['vary']).toContain('Accept')
+    const body = await missing.text()
+    expect(body).toMatch(/^# 404: lost at sea\n\nThis page is not here\./)
+    for (const link of ['(https://kichoow.com/llms.txt)', '(https://kichoow.com/sitemap.xml)']) expect(body).toContain(link)
+    const html404 = await get('/__no-such-page-404-probe', 'text/html')
+    expect(html404.status()).toBe(404)
+    expect(html404.headers()['content-type']).toBe('text/html; charset=utf-8')
+    expect(await html404.text()).toContain('404: lost at sea')
+    // Files go straight to the asset server, as before.
+    expect((await get('/llms.txt', 'text/markdown')).headers()['content-type']).toBe('text/plain; charset=utf-8')
   })
 
   test('a post is for search engines, feed readers and IndieWeb tools: BlogPosting, canonical, RSS, h-entry, sitemap', async ({ request }) => {

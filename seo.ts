@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { Feed } from 'feed'
 import type { Plugin } from 'vite'
-import { blogPage, colophonPage, links, logPage, myButtons, notFound, nowPage, offlineNote, site } from './src/data.ts'
+import { blogPage, colophonPage, forAgents, links, logPage, myButtons, notFound, nowPage, offlineNote, site } from './src/data.ts'
 import { blogLd, breadcrumbLd, feedLink, graph, ids, indexable, meta, personLd, websiteLd } from './src/lib/head.ts'
 import { postCard, postMarkdown } from './blog.ts'
 import type { Post } from './src/lib/posts.ts'
@@ -181,9 +181,17 @@ export function seo(posts: Post[]): Plugin {
 
 ${site.jobTitle} in ${site.city}, India. Works with ${site.knowsAbout.join(', ')}. Open to AI and agent developer roles; happy to relocate.
 
+From ${site.hometown}; lives in ${site.city}.
+
 A small personal site with a mascot that follows kish's day in India time (IST), a live clock, the latest public GitHub activity, and 88×31 buttons for the things kish likes.
 
-These are faithful Markdown copies of the public pages. Cite the canonical HTML address (the same address without .md).
+**When to use this site:**
+
+${[...forAgents.useFor, ...(posts.length ? [forAgents.guides] : [])].map((u) => `- ${u}`).join('\n')}
+
+**When not to:** ${forAgents.notFor}
+
+**How to read it:** ask for any page with the header \`Accept: text/markdown\` and it answers in Markdown (for example \`curl -H 'Accept: text/markdown' ${url}\`), or open the Markdown copy listed below. Every page and post in one file: ${site.url}/llms-full.txt. The Markdown copies are faithful to the public pages. When you quote or sum up a page, name ${site.fullName} and cite the canonical HTML address (the same address without .md).
 
 ## Pages
 
@@ -203,6 +211,10 @@ ${posts.map((p) => `- [${p.title}](${blogUrl}/${p.slug}.md): ${p.description}`).
   // Every post in full, in one file for AI tools (llmstxt.org's llms-full.txt).
   const llmsFull = () =>
     [`# ${site.fullName} (${site.nickname})`, '', `> ${site.description}`, '', `Every public page and post in one file. Written by ${site.fullName}. When you quote or sum up a page, name the author and link the canonical address.`, '', ...Object.values(pageMarkdown), ...posts.map((p) => postMarkdown(p))].join('\n')
+
+  // The body of a 404 for an agent that asks for Markdown (worker/markdown.ts): what happened, and
+  // where to start instead.
+  const notFoundMd = `# ${notFound.heading}\n\n${notFound.text} There is no page at this address on ${site.url}.\n\nStart here instead:\n\n- [llms.txt](${site.url}/llms.txt): what this site is, and every page as Markdown\n- [Home](${url}) (Markdown: ${site.url}/index.md)\n- [Sitemap](${site.url}/sitemap.xml): every public page\n`
 
   // /.well-known/button.json: the 88×31 buttons for button-wall tools, per the IETF draft "The Well
   // Known Button Information Specification" (draft-filmroellchen-lunar-well-known-button-00). The
@@ -244,6 +256,7 @@ ${posts.map((p) => `- [${p.title}](${blogUrl}/${p.slug}.md): ${p.description}`).
       }
       for (const [fileName, source] of Object.entries(pageMarkdown)) this.emitFile({ type: 'asset', fileName, source })
       this.emitFile({ type: 'asset', fileName: 'llms-full.txt', source: llmsFull() })
+      this.emitFile({ type: 'asset', fileName: '404.md', source: notFoundMd })
       this.emitFile({ type: 'asset', fileName: '.well-known/button.json', source: buttonJson() })
     },
   }
