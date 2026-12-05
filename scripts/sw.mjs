@@ -5,6 +5,11 @@
 // Jake Archibald's Offline Cookbook). Other pages seen before also come from the page cache.
 import { generateSW } from 'workbox-build'
 
+// Pages carry Vary: Accept (an agent can ask for Markdown: worker/markdown.ts), and the Cache API
+// honours Vary. The page cache holds only navigations, which are always HTML, so a cached page
+// matches whatever Accept the next navigation sends (Workbox's matchOptions, Cache API ignoreVary).
+const matchOptions = { ignoreVary: true }
+
 const { count, size, warnings } = await generateSW({
   globDirectory: 'dist',
   // The offline version of /offline, the /log page, JS (with the lazy menu and toasts), the Latin
@@ -32,7 +37,7 @@ const { count, size, warnings } = await generateSW({
     {
       urlPattern: ({ request, url }) => request.mode === 'navigate' && url.pathname === '/log',
       handler: 'NetworkFirst',
-      options: { cacheName: 'pages', networkTimeoutSeconds: 3, precacheFallback: { fallbackURL: 'log.html' } },
+      options: { cacheName: 'pages', networkTimeoutSeconds: 3, matchOptions, precacheFallback: { fallbackURL: 'log.html' } },
     },
     // The kinds and counts for /log: the network, else the last copy, so the buttons are there with
     // no signal.
@@ -54,7 +59,7 @@ const { count, size, warnings } = await generateSW({
     {
       urlPattern: ({ request }) => request.mode === 'navigate',
       handler: 'NetworkFirst',
-      options: { cacheName: 'pages', networkTimeoutSeconds: 3, precacheFallback: { fallbackURL: 'offline-now.html' } },
+      options: { cacheName: 'pages', networkTimeoutSeconds: 3, matchOptions, precacheFallback: { fallbackURL: 'offline-now.html' } },
     },
   ],
 })

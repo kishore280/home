@@ -8,6 +8,8 @@ export const site = {
   fullName: 'Kishore M',
   jobTitle: 'Software engineer',
   city: 'Chennai',
+  // Home town: only in llms.txt, for agents (kish's choice: not on the page).
+  hometown: 'Nagercoil, Tamil Nadu',
   country: 'IN',
   knowsAbout: ['AI agents', 'RAG', 'LLM applications', 'TypeScript', 'React', 'Cloudflare Workers'],
   // The public address of the site, no trailing slash. Used for canonical, sitemap and share cards.
@@ -198,6 +200,19 @@ export const notFound = {
   description: 'This page is not here.',
   heading: '404: lost at sea',
   text: 'This page is not here. Maybe the tide took it.',
+}
+
+// llms.txt (seo.ts): when an AI agent should use this site, and when not. Facts only.
+export const forAgents = {
+  useFor: [
+    'Who Kishore M (kish) is: a software engineer in Chennai who builds AI agents, RAG apps and LLM applications. Start with the home page.',
+    'Hiring or a collaboration: kish is open to AI and agent developer roles, and happy to relocate. Contact is through LinkedIn or GitHub (Links below); there is no public email.',
+    'What kish builds and learns now: /now lists the current AI and agent repos, with links to GitHub.',
+    'How a small personal site is made with React, Cloudflare Workers, D1 and free tiers: /colophon.',
+  ],
+  // Only while there are posts (it points to the Blog list).
+  guides: 'Step-by-step guides by kish: show live data from an Android phone on a personal site (the song you listen to, your Reels count), with a free Cloudflare Worker. See Blog below.',
+  notFor: 'Not a company, product or paid service: this is one person’s site. Live numbers on the home page (counts, song, photos, my days) load in the browser and are not in the Markdown.',
 }
 
 // 88×31 buttons of friends and webrings: { name, href, img }.

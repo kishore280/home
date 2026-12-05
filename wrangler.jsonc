@@ -15,7 +15,11 @@
 		"directory": "./dist",
 		"binding": "ASSETS",
 		"not_found_handling": "404-page",
-		"run_worker_first": ["/api/*"]
+		// The Worker runs for /api/* and for page paths (no file extension), so a page can answer in
+		// Markdown when an agent asks (worker/markdown.ts). Files (/assets/*, images, .md, .txt, ...)
+		// go straight to the free asset server and never run the Worker.
+		// https://developers.cloudflare.com/workers/static-assets/routing/worker-script/#run-worker-first
+		"run_worker_first": ["/*", "!/assets/*", "!/*.*"]
 	},
 	// Serve on home.<account>.workers.dev; no per-version preview URLs.
 	"workers_dev": true,

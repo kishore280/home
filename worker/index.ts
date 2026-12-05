@@ -1,8 +1,10 @@
-// Cloudflare Worker: serves the built site from dist/ and answers /api/* routes.
+// Cloudflare Worker: answers /api/* routes, and serves the built site from dist/ (pages in HTML, or
+// in Markdown for an agent that asks: worker/markdown.ts).
 import { counters } from './counters'
 import { fail, type Env } from './db'
 import { github } from './github'
 import { days, log, undo } from './log'
+import { page } from './markdown'
 import { nowPlaying } from './now-playing'
 import { photos } from './photos'
 import { scrobble } from './scrobble'
@@ -31,6 +33,6 @@ export default {
     }
     if (pathname.startsWith('/api/scrobble/1/')) return scrobble(request, env, pathname.slice('/api/scrobble/1/'.length))
     if (pathname.startsWith('/api/')) return fail('Not found.', 404)
-    return env.ASSETS.fetch(request)
+    return page(request, env)
   },
 } satisfies ExportedHandler<Env>
